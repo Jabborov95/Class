@@ -548,58 +548,35 @@
       }
 
       let lastServerSig = '';
-
-      function applyIncomingChat(newMessages) {
-        if (!Array.isArray(newMessages)) return;
-        const oldLen = state.chatMessages ? state.chatMessages.length : 0;
-        const oldLastId = oldLen ? state.chatMessages[oldLen - 1].id : '';
-        const newLastId = newMessages.length ? newMessages[newMessages.length - 1].id : '';
-        if (newMessages.length === oldLen && oldLastId === newLastId) return;
-
-        state.chatMessages = newMessages;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        if (currentUser && activeTab === 'chat') {
-          const inp = document.getElementById('chat-input');
-          const draft = inp ? inp.value : '';
-          const hadFocus = document.activeElement === inp;
-          renderChat(document.getElementById('main-content'));
-          if (window.lucide) lucide.createIcons();
-          const newInp = document.getElementById('chat-input');
-          if (newInp) {
-            newInp.value = draft;
-            if (hadFocus) newInp.focus();
-          }
-        }
-      }
-
       function syncFromServer() {
         if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
-        fetch('/api/state?t=' + Date.now(), { cache: 'no-store' })
+        fetch('/api/state?t=' + Date.now())
           .then(r => r.ok ? r.json() : null)
           .then(serverData => {
             if (serverData && Array.isArray(serverData.users) && serverData.users.length) {
               const sig = (serverData._updatedAt || 0) + '_' + (serverData.chatMessages ? serverData.chatMessages.length : 0);
               if (sig !== lastServerSig) {
                 lastServerSig = sig;
-                const oldMsgs = state.chatMessages || [];
+                const oldChatLen = state.chatMessages ? state.chatMessages.length : 0;
                 state = serverData;
                 try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
                 if (currentUser) {
                   syncCurrentUser();
                   updateHeader();
-                  const newMsgs = state.chatMessages || [];
-                  const oldLast = oldMsgs.length ? oldMsgs[oldMsgs.length - 1].id : '';
-                  const newLast = newMsgs.length ? newMsgs[newMsgs.length - 1].id : '';
-                  if (activeTab === 'chat' && (newMsgs.length !== oldMsgs.length || oldLast !== newLast)) {
-                    const inp = document.getElementById('chat-input');
-                    const draft = inp ? inp.value : '';
-                    const hadFocus = document.activeElement === inp;
-                    renderChat(document.getElementById('main-content'));
-                    if (window.lucide) lucide.createIcons();
-                    const newInp = document.getElementById('chat-input');
-                    if (newInp) {
-                      newInp.value = draft;
-                      if (hadFocus) newInp.focus();
+                  if (activeTab === 'chat') {
+                    const msgBox = document.getElementById('chat-messages');
+                    const newChatLen = state.chatMessages ? state.chatMessages.length : 0;
+                    if (msgBox && newChatLen !== oldChatLen) {
+                      const inp = document.getElementById('chat-input');
+                      const draft = inp ? inp.value : '';
+                      const hadFocus = document.activeElement === inp;
+                      renderChat(document.getElementById('main-content'));
+                      if (window.lucide) lucide.createIcons();
+                      const newInp = document.getElementById('chat-input');
+                      if (newInp) {
+                        newInp.value = draft;
+                        if (hadFocus) newInp.focus();
+                      }
                     }
                   }
                 }
@@ -613,18 +590,7 @@
 
       if (location.protocol === 'http:' || location.protocol === 'https:') {
         syncFromServer();
-        setInterval(syncFromServer, 2000);
-        try {
-          const evtSource = new EventSource('/api/events');
-          evtSource.onmessage = (ev) => {
-            try {
-              const payload = JSON.parse(ev.data);
-              if (payload && Array.isArray(payload.chatMessages)) {
-                applyIncomingChat(payload.chatMessages);
-              }
-            } catch (err) {}
-          };
-        } catch (err) {}
+        setInterval(syncFromServer, 1500);
       }
 
       function escapeHtml(str) {
